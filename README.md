@@ -11,6 +11,22 @@ Minimal chat web app using the official [Mistral TypeScript SDK](https://github.
 | `connector/connector.mjs` | Local connector: list files, read files, launch whitelisted programs. **Binds to 127.0.0.1 only**, requires a shared token, and only allows paths under `allowedRoots` (default: your home directory) |
 | `desktop/` | Optional Electron launcher: runs both servers and opens the chat in a desktop window |
 
+## Shopify (optional)
+
+The chat can also query your Shopify store (read-only: list products, get product details, list recent orders).
+
+1. In Shopify admin: **Settings → Apps and sales channels → Develop apps → Create an app**
+2. Under **Configuration → Admin API integration**, enable `read_products` and `read_orders`, save
+3. **Install app** and reveal the Admin API access token (starts with `shpat_`)
+4. Put your store domain and token in `.env`:
+
+```bash
+SHOPIFY_STORE_DOMAIN=your-store.myshopify.com
+SHOPIFY_ADMIN_TOKEN=shpat_xxxxxxxxxxxxxxxx
+```
+
+Restart `npm start`, then ask the chat things like "list my products" or "show my 5 most recent orders".
+
 ## Setup
 
 ```bash

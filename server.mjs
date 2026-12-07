@@ -19,7 +19,31 @@ const PORT = process.env.PORT || 3000;
 const MODEL = "mistral-small-latest";
 const CONNECTOR_URL = process.env.CONNECTOR_URL || "http://127.0.0.1:8787";
 const CONNECTOR_TOKEN = process.env.CONNECTOR_TOKEN || "change-me-local-token";
+const SHOPIFY_STORE_DOMAIN = process.env.SHOPIFY_STORE_DOMAIN;
+const SHOPIFY_ADMIN_TOKEN = process.env.SHOPIFY_ADMIN_TOKEN;
+const SHOPIFY_API_VERSION = process.env.SHOPIFY_API_VERSION || "2025-01";
 const MAX_TOOL_ROUNDS = 5;
+
+function shopifyConfigured() {
+  return Boolean(SHOPIFY_STORE_DOMAIN && SHOPIFY_ADMIN_TOKEN);
+}
+
+async function shopifyGraphQL(query, variables = {}) {
+  if (!shopifyConfigured()) {
+    return { error: "Shopify is not configured. Set SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_TOKEN in .env and restart the server." };
+  }
+  const res = await fetch(`https://${SHOPIFY_STORE_DOMAIN}/admin/api/${SHOPIFY_API_VERSION}/graphql.json`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Shopify-Access-Token": SHOPIFY_ADMIN_TOKEN,
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+  const data = await res.json();
+  if (data.errors?.length) return { error: data.errors.map((e) => e.message).join("; ") };
+  return data.data;
+}
 
 if (!process.env.MISTRAL_API_KEY) {
   console.error("MISTRAL_API_KEY is not set. Copy .env.example to .env and add your key.");
@@ -62,6 +86,47 @@ const TOOLS = [
   {
     type: "function",
     function: {
+      name: "list_products",
+      description: "Search products in the user's Shopify store. Returns title, handle, status, and inventory.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: { type: "string", description: "Optional search text, e.g. 'shirt'" },
+          limit: { type: "number", description: "Max products to return (default 10, max 50)" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "get_product",
+      description: "Get full details of one Shopify product, including variants and prices.",
+      parameters: {
+        type: "object",
+        properties: {
+          id: { type: "string", description: "Product ID, e.g. gid://shopify/Product/123456" },
+        },
+        required: ["id"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "list_orders",
+      description: "List recent orders in the user's Shopify store, newest first.",
+      parameters: {
+        type: "object",
+        properties: {
+          limit: { type: "number", description: "Max orders to return (default 10, max 50)" },
+        },
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
       name: "run_program",
       description:
         "Launch a whitelisted program on the user's laptop. Ask the user before running anything.",
@@ -95,6 +160,27 @@ async function executeTool(name, args) {
     if (name === "list_files") return await callConnector("/list", { path: args.path });
     if (name === "read_file") return await callConnector("/read", { path: args.path });
     if (name === "run_program") return await callConnector("/run", { program: args.program, path: args.path });
+    if (name === "list_products") {
+      const data = await shopifyGraphQL(
+        `query products($q: String, $n: Int!) { products(first: $n, query: $q) { nodes { id title handle status vendor totalInventory } } }`,
+        { q: args.query || null, n: Math.min(Number(args.limit) || 10, 50) }
+      );
+      return data;
+    }
+    if (name === "get_product") {
+      const data = await shopifyGraphQL(
+        `query product($id: ID!) { product(id: $id) { id title handle description status vendor variants(first: 20) { nodes { title price } } } }`,
+        { id: args.id }
+      );
+      return data;
+    }
+    if (name === "list_orders") {
+      const data = await shopifyGraphQL(
+        `query orders($n: Int!) { orders(first: $n, reverse: true) { nodes { id name createdAt displayFulfillmentStatus displayFinancialStatus totalPriceSet { shopMoney { amount currencyCode } } customer { firstName lastName } } } }`,
+        { n: Math.min(Number(args.limit) || 10, 50) }
+      );
+      return data;
+    }
     return { error: `Unknown tool '${name}'` };
   } catch (err) {
     const cause = err.cause?.code ? ` (${err.cause.code})` : "";
@@ -111,6 +197,9 @@ function summarizeToolResult(name, result) {
     return `Read ${result.content?.length ?? 0} chars of ${result.path}${result.truncated ? " (truncated)" : ""}`;
   }
   if (name === "run_program") return `Launched ${result.program} (pid ${result.pid})`;
+  if (name === "list_products") return `${result.products?.nodes?.length ?? 0} products found`;
+  if (name === "get_product") return result.product ? `Loaded product '${result.product.title}'` : "Product not found";
+  if (name === "list_orders") return `${result.orders?.nodes?.length ?? 0} recent orders`;
   return "done";
 }
 
