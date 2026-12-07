@@ -1,5 +1,6 @@
 import { createServer } from "node:http";
-import { readFile, readFileSync } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { Mistral } from "@mistralai/mistralai";
