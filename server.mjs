@@ -1,7 +1,18 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, readFileSync } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { Mistral } from "@mistralai/mistralai";
+
+try {
+  const envPath = path.join(path.dirname(fileURLToPath(import.meta.url)), ".env");
+  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const m = line.match(/^\s*([\w.-]+)\s*=\s*(.*)?\s*$/);
+    if (m && !(m[1] in process.env)) {
+      process.env[m[1]] = (m[2] ?? "").replace(/^["']|["']$/g, "");
+    }
+  }
+} catch {}
 
 const PORT = process.env.PORT || 3000;
 const MODEL = "mistral-small-latest";
