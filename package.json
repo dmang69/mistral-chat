@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "start": "node server.mjs",
-    "dev": "node --watch server.mjs"
+    "dev": "node --watch server.mjs",
+    "connector": "node connector/connector.mjs",
+    "desktop": "npm install --prefix desktop && npm start --prefix desktop"
   },
   "dependencies": {
     "@mistralai/mistralai": "^1.7.1"

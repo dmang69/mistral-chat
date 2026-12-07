@@ -1,0 +1,12 @@
+{
+  "port": 8787,
+  "token": "change-me-local-token",
+  "allowedRoots": ["~"],
+  "programs": {
+    "notepad": { "command": "notepad", "args": [] },
+    "calculator": { "command": "calc", "args": [] },
+    "explorer": { "command": "explorer", "args": ["${path}"] },
+    "vscode": { "command": "code", "args": ["${path}"] },
+    "file_manager": { "command": "xdg-open", "args": ["${path}"] }
+  }
+}

@@ -50,6 +50,12 @@
       background: #1c202b;
       border-bottom-left-radius: 4px;
     }
+    .step {
+      align-self: flex-start;
+      color: #8b93a7;
+      font-size: 0.82em;
+      padding: 0 4px;
+    }
     .error { align-self: center; color: #ff6b6b; font-size: 0.9em; }
     form {
       display: flex;
@@ -119,6 +125,9 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Request failed");
+        for (const step of data.steps || []) {
+          addMessage("step", "\u2699 " + step.summary);
+        }
         addMessage("assistant", data.reply);
       } catch (err) {
         addMessage("error", err.message);
